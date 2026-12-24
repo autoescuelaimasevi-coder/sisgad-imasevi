@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Evaluación práctica</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#e6efe3;--surface:#f7fbf5;--ink:#14261b;--muted:#587060;--line:#c2d5c0;--road:#14452f;--road-ink:#f1f8ee;--accent:#8fd18a;--ok:#1b6b3a;--okbg:#cfe9cb;--dk:#1f5c3b;--off:#dde6da;--bad:#a8322a;--badbg:#f6dcd9}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a14;--surface:#16241c;--ink:#e6f1e3;--muted:#93ab98;--line:#2c4234;--road:#0a1510;--road-ink:#f1f8ee;--ok:#8fe0a0;--okbg:#1d3a28;--dk:#2f8f58;--off:#1f2d25;--bad:#ff9a92;--badbg:#432220}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+header{background:var(--road);color:var(--road-ink);padding:14px 16px;border-bottom:6px solid var(--accent)}
+header h1{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0}
+header p{margin:2px 0 0;color:#b9d2c0;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;text-align:center}
+.box h2{font:700 24px "Barlow Condensed",sans-serif;margin:0 0 6px}
+.btn{width:100%;padding:14px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:700 17px Barlow,sans-serif;cursor:pointer;margin-top:12px}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.msg{color:var(--bad);font-weight:600;margin-top:10px;min-height:22px}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1 id="esc">Evaluación práctica de conducción</h1><p>Califica cada criterio y envía la evaluación al terminar.</p></header>
+<main id="app"><div class="box"><p class="muted">Cargando…</p></div></main>
+<script src="config.js"></script>
+<script src="evalcore.js"></script>
+<script>
+const CX=window.CONFIG||{},tok=new URLSearchParams(location.search).get("t")||"",app=document.getElementById("app");
+let datos=null,confirmando=false;
+const box=(t,p)=>{app.innerHTML=`<div class="box"><h2>${t}</h2><p class="muted">${p}</p></div>`};
+const LOCAL=!(CX.SUPABASE_URL&&CX.SUPABASE_KEY);
+/* Modo de prueba local: busca la evaluación en la base del navegador (solo sirve en la misma computadora y navegador de la plataforma) */
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open("escuela-manejo",1);r.onupgradeneeded=()=>{r.transaction.abort()};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(new Error("sin datos"));r.onblocked=()=>no(new Error("bloqueado"))})}
+async function localFind(){const db=await idb();return new Promise((ok,no)=>{if(!db.objectStoreNames.contains("r"))return no(new Error("sin datos"));const q=db.transaction("r","readonly").objectStore("r").getAll();q.onsuccess=()=>ok(q.result.filter(x=>x.tipo==="eval"&&x.data.token===tok)[0]||null);q.onerror=()=>no(q.error)})}
+async function localSend(resp){const db=await idb();return new Promise((ok,no)=>{const tx=db.transaction("r","readwrite"),os=tx.objectStore("r"),q=os.getAll();q.onsuccess=()=>{const row=q.result.find(x=>x.tipo==="eval"&&x.data.token===tok);if(!row||row.data.estado!=="pendiente"){ok(false);return}row.data.respuesta=resp;row.data.estado="enviada";row.data.enviada=new Date().toISOString();os.put(row);tx.oncomplete=()=>ok(true)};tx.onerror=()=>no(tx.error)})}
+async function rpc(fn,body){
+  const hd={apikey:CX.SUPABASE_KEY,"Content-Type":"application/json"};
+  if(/^eyJ/.test(CX.SUPABASE_KEY))hd.Authorization="Bearer "+CX.SUPABASE_KEY;
+  const r=await fetch(CX.SUPABASE_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:hd,body:JSON.stringify(body)});
+  if(!r.ok)throw new Error("Error de conexión");
+  return r.json();
+}
+function pantalla(msg){
+  app.innerHTML=(LOCAL?`<div class="box" style="text-align:left;margin-bottom:10px"><p class="muted" style="margin:0">Modo de prueba local: la evaluación se guarda en este mismo navegador.</p></div>`:"")+EvalCore.formHtml(datos,null,false)+`<div class="msg" id="msg">${msg||""}</div><button class="btn" id="env">${confirmando?"Confirmar envío (ya no podrás cambiarlo)":"Enviar evaluación"}</button>${confirmando?`<button class="btn alt" id="can">Seguir revisando</button>`:""}`;
+  EvalCore.bind();
+  document.getElementById("env").onclick=enviar;
+  const c=document.getElementById("can");if(c)c.onclick=()=>{confirmando=false;const r=EvalCore.collect();keep=r;pantallaKeep()};
+}
+let keep=null;
+function pantallaKeep(){pantalla("");if(keep){restore(keep)}}
+function restore(r){
+  r.p.forEach((s,i)=>s.forEach((v,j)=>{if(v!=null){const x=document.querySelector(`input[name="c_${i}_${j}"][value="${v}"]`);if(x)x.checked=true}}));
+  ["fecha","hi","hf"].forEach(k=>{const e=document.getElementById("ev_"+k);if(e)e.value=r[k]||""});
+  document.getElementById("ev_obs").value=r.obs||"";EvalCore.refresh();
+}
+async function enviar(){
+  const {r,T}=EvalCore.refresh(),m=document.getElementById("msg");
+  document.querySelectorAll(".ev-miss").forEach(e=>e.classList.remove("ev-miss"));
+  if(!T.all){const f=EvalCore.firstMissing();if(f){f.classList.add("ev-miss");f.scrollIntoView({behavior:"smooth",block:"center"})}m.textContent="Faltan "+T.miss+" criterios por calificar.";return}
+  if(!r.fecha){m.textContent="Escribe la fecha de la evaluación.";return}
+  if(!confirmando){confirmando=true;keep=r;pantalla("Revisa el puntaje y confirma: después de enviar, este enlace deja de funcionar.");restore(r);return}
+  const b=document.getElementById("env");b.disabled=true;b.textContent="Enviando…";
+  try{
+    const ok=LOCAL?await localSend(r):await rpc("enviar_evaluacion",{p_token:tok,p_respuesta:r});
+    if(ok)box("Evaluación enviada ✓","Gracias. Puntaje: "+T.total+" / 100 ("+(T.ok?"APROBADO":"REPROBADO")+"). Este enlace ya no es válido; puedes cerrar la página.");
+    else box("No se pudo enviar","Este enlace ya fue utilizado o venció. Pide uno nuevo en la oficina.");
+  }catch(e){b.disabled=false;b.textContent="Confirmar envío (ya no podrás cambiarlo)";m.textContent="No se pudo enviar. Revisa tu conexión e inténtalo de nuevo."}
+}
+(async()=>{
+  if(!tok){box("Enlace no válido","Pide un enlace nuevo en la oficina.");return}
+  try{
+    let r;
+    if(LOCAL){const row=await localFind().catch(()=>null);r=row&&row.data.estado==="pendiente"?{datos:row.data.datos}:null;
+      if(!row){box("No se encontró la evaluación","La plataforma está en modo local, así que este enlace solo se puede abrir en el mismo navegador y la misma computadora donde se creó. Para usarlo desde el celular del instructor hay que publicar la plataforma con Supabase (ver README).");return}}
+    else r=await rpc("obtener_evaluacion",{p_token:tok});
+    if(!r){box("Enlace no válido o ya utilizado","Este enlace funciona una sola vez. Pide uno nuevo en la oficina.");return}
+    datos=r.datos;if(datos.escuela)document.getElementById("esc").textContent=datos.escuela;
+    pantalla("");
+  }catch(e){box("No se pudo cargar","Revisa tu conexión a internet e inténtalo de nuevo.")}
+})();
+</script>
+</body>
+</html>
