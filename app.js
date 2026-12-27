@@ -134,7 +134,7 @@ grp("horarios","ht,cal,cfgm,mode,mp,mn,day,clear,tog,daytog,allon,rmcol,open,sav
 grp("finanzas","paysave,payedit,paydel,xlsacc,cobros,acct");
 grp("pagoEditar","payedit,paydel");
 grp("evalGuardar","evsave,evpdf,evpdf1");
-grp("diploma","cvall,cvnone,cvprev,cvdl,cvxls,cvxlsl,cvone,cvvoid");
+grp("diploma","cvall,cvnone,cvprev,cvdl,cvxls,cvxlsl,cvone,cvvoid,cvrm");
 grp("admin","delstu,savecfg,wipe,bkup,rest,firmadef,hdel,hrestore,reset,userrol,userdel,userref");
 GUARD.evdel=t=>can("evalGuardar")||(DB.evals.find(x=>x.id===t.dataset.id)||{}).estado==="pendiente";
 
@@ -386,13 +386,13 @@ function setView(){
   <div class="panel"><h2>Diplomas</h2><div class="fields"><label>Nombre del Director General<input id="a_dg" data-aj value="${esc(DB.cfg.dirGen||"")}"></label><label>Nombre de la Directora Académica<input id="a_da" data-aj value="${esc(DB.cfg.dirAcad||"")}"></label></div>
   <label class="lab">Datos del diploma por tipo de licencia (una línea por licencia: LICENCIA | HORAS | ARTÍCULO | NUMERAL)<textarea id="a_clic" data-aj rows="4" placeholder="A | 40 | 20 | 1">${esc((DB.cfg.certLic||[]).map(x=>[x.lic,x.horas,x.art,x.numeral].join(" | ")).join("\n"))}</textarea></label>
   <label class="lab" style="margin-top:6px">Numeración de los diplomas: primer número de cada año (una línea por año: AÑO | NÚMERO)<textarea id="a_cini" data-aj rows="2" placeholder="2026 | 708">${esc(Object.keys(DB.cfg.certInicio||{}).sort().map(y=>y+" | "+DB.cfg.certInicio[y]).join("\n"))}</textarea></label>
-  <p class="hint" style="margin:6px 0 10px">Los años que no estén en la lista empiezan en 0001. Con <b>2026 | 708</b>, el primer diploma de 2026 será el 0708-2026, el siguiente el 0709-2026, y así.</p>
+  <p class="hint" style="margin:6px 0 10px">Los años que no estén en la lista empiezan en 1. Con <b>2026 | 708</b>, el primer diploma de 2026 será el 708-2026, el siguiente el 709-2026, y así.</p>
   <p class="hint" style="margin:6px 0 10px">Ejemplo de licencia: <b>ACD | 40 | 12 | 3</b>. Son los datos de la Ley No. 146 que lleva cada licencia. Si una licencia no está aquí, los escribes a mano al generar el diploma.</p>
   <div class="fields">${[1,2].map(n=>`<div><span class="lab">Firma ${n===1?"del Director General":"de la Directora Académica"}</span><img style="height:54px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px" alt="" ${DB.cfg["firma"+n]?`data-img="cfg_firma${n}"`:`src="${window.CERT_ASSETS?CERT_ASSETS["firma"+n]:""}"`}><br><input type="file" id="fg${n}" accept="image/*" style="margin-top:6px;max-width:100%"> ${DB.cfg["firma"+n]?`<button class="btn alt sm" data-act="firmadef" data-n="${n}">Usar la firma de la plantilla</button>`:""}</div>`).join("")}</div>
   <p class="hint" style="margin:6px 0 0">Si cambias el nombre de un director, sube también su firma (mejor en PNG con fondo transparente). Los nombres y la tabla se guardan con el botón “Guardar todos los ajustes” de arriba; las firmas se guardan en cuanto las subes.</p></div>
   <div class="panel"><h2>Respaldo</h2><div class="bar" style="margin-bottom:8px"><button class="btn" data-act="bkup">Guardar respaldo</button><button class="btn alt" data-act="rest">Restaurar respaldo</button></div><input type="file" id="rest" accept=".json,application/json" hidden>
   <details><summary style="cursor:pointer;font-weight:600">¿Para qué sirve?</summary><p class="hint" style="margin:8px 0 0"><b>Guardar respaldo</b> crea un archivo con todo: estudiantes con sus fotos, pagos, horarios e historial. Hazlo cada semana y guárdalo en una carpeta segura. <b>Restaurar respaldo</b> carga ese archivo si se pierde información o cambias de computadora. Ojo: reemplaza todo lo que haya.</p></details></div>
-  <div class="panel"><h2>Dejar la plataforma limpia</h2><p class="hint">Úsalo cuando terminen las pruebas y vayas a empezar a trabajar de verdad. Borra TODOS los estudiantes, fotos, pagos, horarios, vehículos, evaluaciones, diplomas (la numeración vuelve a 0001) e historial. Conserva los Ajustes (nombre de la escuela, sucursales y costo). No se puede deshacer; si quieres guardar algo, haz antes un respaldo.</p><button class="btn bad" data-act="wipe">Borrar todos los datos de prueba</button></div>
+  <div class="panel"><h2>Dejar la plataforma limpia</h2><p class="hint">Úsalo cuando terminen las pruebas y vayas a empezar a trabajar de verdad. Borra TODOS los estudiantes, fotos, pagos, horarios, vehículos, evaluaciones, diplomas (la numeración vuelve a empezar) e historial. Conserva los Ajustes (nombre de la escuela, sucursales y costo). No se puede deshacer; si quieres guardar algo, haz antes un respaldo.</p><button class="btn bad" data-act="wipe">Borrar todos los datos de prueba</button></div>
   <div class="panel"><h2>Estado del sistema</h2><p class="muted" style="margin:0">${REMOTE?"Datos compartidos: todas las personas con usuario ven la misma información. La pantalla se actualiza sola cada 30 segundos.":"Modo local: los datos están solo en este navegador. Para compartirlos entre varias personas, sigue la guía del archivo README (paso 1)."}</p>${REMOTE?`<p><button class="btn alt" data-act="refresh">Actualizar ahora</button></p>`:""}</div>`;
 }
 
@@ -702,65 +702,72 @@ async function pdfEval(list){
 }
 
 /* ---------- Diplomas ---------- */
-const cv={mode:"grupo",gid:"cur",sid:"",from:"",to:"",auto:"1",fecha:"",sel:new Set(),over:{},url:null,msg:"",warn:[],prevN:0,last:null};
+const cv={mode:"grupo",gid:"cur",sid:"",sids:[],ord:"nombre",from:"",to:"",auto:"1",fecha:"",sel:new Set(),over:{},url:null,msg:"",warn:[],info:[],prevN:0,last:null};
+/* Orden alfabético en español: sin importar mayúsculas ni tildes (la Ñ va después de la N) */
+const COL=new Intl.Collator("es",{sensitivity:"base",ignorePunctuation:true,numeric:true});
+const limpio=t=>String(t||"").trim().replace(/\s+/g," ");
+const cmpNombre=(x,y)=>COL.compare(limpio(x.nombre),limpio(y.nombre))||String(x.dip||"").localeCompare(String(y.dip||""));
 OBJ.cv=cv;
 function clearCv(){if(cv.url){try{URL.revokeObjectURL(cv.url)}catch(e){}cv.url=null}}
 const MESN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
-const certNum=(n,a)=>String(n).padStart(4,"0")+"-"+a;
+const certNum=(n,a)=>String(n)+"-"+a;
 const certDef=lic=>(DB.cfg.certLic||[]).find(x=>x.lic===String(lic||"").trim().toUpperCase());
-const certActive=sid=>DB.certs.filter(c=>c.sid===sid&&c.estado==="emitido").sort((a,b)=>a.creado<b.creado?1:-1)[0];
+const normLic=l=>String(l||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+const certActive=(sid,lic)=>DB.certs.filter(c=>c.sid===sid&&c.estado==="emitido"&&normLic(c.datos.licencia)===normLic(lic)).sort((a,b)=>a.creado<b.creado?1:-1)[0];
+const certOtros=(sid,lic)=>DB.certs.filter(c=>c.sid===sid&&c.estado==="emitido"&&normLic(c.datos.licencia)!==normLic(lic)).sort((a,b)=>a.n-b.n);
+const licOf=s=>{const o=cv.over[s.id];return(o&&o.lic&&o.lic.trim())?o.lic.trim().toUpperCase():s.licencia};
 const certMax=y=>DB.certs.filter(c=>c.anio===y).reduce((m,c)=>Math.max(m,c.n),0);
-async function xlsCert(ids,archivo){
-  const rows=ids.map(id=>{const s=stuById(id),c=certActive(id),d=c?c.datos:null;return{c,nombre:d?d.nombre:(s?s.nombre:""),dip:d?d.dip:(s?s.dip:""),lic:d?d.licencia:(s?s.licencia:"")}});
-  rows.sort((x,y)=>(x.c&&y.c)?(x.c.anio-y.c.anio||x.c.n-y.c.n):x.c?-1:y.c?1:x.nombre.localeCompare(y.nombre,"es"));
-  if(!rows.length){setNote("No hay estudiantes para el listado.");return}
-  await xlsSave([["Listado",[["NOMBRE COMPLETO","D.I.P","TIPO DE LICENCIA","No. CERTIFICADO"]].concat(rows.map(r=>[r.nombre,r.dip,r.lic,r.c?certNum(r.c.n,r.c.anio):"Por emitir"]))]],archivo);
+async function xlsCert(rows,archivo){
+  if(!rows.length){setNote("No hay diplomas para el listado.");return}
+  rows=rows.slice().sort((x,y)=>COL.compare(limpio(x.nombre),limpio(y.nombre))||COL.compare(x.lic,y.lic));
+  await xlsSave([["Listado",[["NOMBRE COMPLETO","D.I.P","TIPO DE LICENCIA","No. CERTIFICADO"]].concat(rows.map(r=>[r.nombre,r.dip,r.lic,r.num]))]],archivo);
 }
 async function reloadCerts(){DB.certs=(await restAll("registros?select=id,tipo,data&tipo=eq.cert")).map(r=>r.data)}
 function certCands(){
   let ss=[];
-  if(cv.mode==="estudiante"){const s=stuById(cv.sid);if(s)ss=[s]}
+  if(cv.mode==="estudiante"){ss=cv.sids.map(stuById).filter(Boolean)}
   else{const seen=new Set();schedRows(cv.mode==="grupo"?{gid:cv.gid}:{from:cv.from,to:cv.to}).forEach(r=>{if(!seen.has(r.s.id)){seen.add(r.s.id);ss.push(r.s)}})}
-  return ss.sort((a,b)=>a.nombre.localeCompare(b.nombre,"es"));
+  return ss.sort(cmpNombre);
 }
-function certVals(s){const o=cv.over[s.id]||{},d=certDef(s.licencia)||{};return{horas:o.horas!=null?o.horas:(d.horas||""),art:o.art!=null?o.art:(d.art||""),numeral:o.numeral!=null?o.numeral:(d.numeral||"")}}
+function certVals(s){const o=cv.over[s.id]||{},d=certDef(licOf(s))||{};return{horas:o.horas!=null?o.horas:(d.horas||""),art:o.art!=null?o.art:(d.art||""),numeral:o.numeral!=null?o.numeral:(d.numeral||"")}}
 function certPlan(){
   const fecha=cv.auto==="0"?cv.fecha:today();
   if(!fecha)return{err:"Escribe la fecha del diploma."};
-  const anio=+fecha.slice(0,4),items=[],warn=[],cands=certCands().filter(s=>cv.sel.has(s.id));
+  const anio=+fecha.slice(0,4),items=[],warn=[],info=[],cands=certCands().filter(s=>cv.sel.has(s.id)).sort(cmpNombre);
   if(!cands.length)return{err:"Marca al menos un estudiante."};
   let n=Math.max(certMax(anio),(+((DB.cfg.certInicio||{})[anio])||1)-1);
   for(const s of cands){
-    const ex=certActive(s.id);
-    if(ex){items.push({isNew:false,n:ex.n,anio:ex.anio,fecha:ex.fecha,datos:ex.datos,foto:s.foto||ex.datos.fotoId||""});if(!s.foto)warn.push(s.nombre+" no tiene foto");continue}
+    const lic=licOf(s),ex=certActive(s.id,lic),otros=certOtros(s.id,lic);
+    if(ex){items.push({isNew:false,n:ex.n,anio:ex.anio,fecha:ex.fecha,datos:ex.datos,foto:s.foto||ex.datos.fotoId||""});info.push(s.nombre+": ya tiene el diploma de la licencia "+lic+"; se reimprime con su número "+certNum(ex.n,ex.anio)+".");if(!s.foto)warn.push(s.nombre+" no tiene foto");continue}
+    if(otros.length)info.push(s.nombre+": diploma NUEVO de la licencia "+lic+" (conserva el anterior: "+otros.map(c=>c.datos.licencia+" "+certNum(c.n,c.anio)).join(", ")+").");
     const v=certVals(s);
     if(!String(v.horas).trim()||!String(v.art).trim()||!String(v.numeral).trim())return{err:"Completa las horas, el artículo y el numeral de "+s.nombre+" (o regístralos para su licencia en Ajustes > Diplomas)."};
-    items.push({isNew:true,sid:s.id,n:++n,anio,fecha,datos:{nombre:s.nombre,tipoDip:s.tipoDip,dip:s.dip,licencia:s.licencia,sucursal:s.sucursal,horas:String(v.horas).trim(),art:String(v.art).trim(),numeral:String(v.numeral).trim(),dg:DB.cfg.dirGen||"",da:DB.cfg.dirAcad||"",escuela:DB.cfg.escuela||"Autoescuela IMASEVI"},foto:s.foto||""});
+    items.push({isNew:true,sid:s.id,n:++n,anio,fecha,datos:{nombre:s.nombre,tipoDip:s.tipoDip,dip:s.dip,licencia:lic,sucursal:s.sucursal,horas:String(v.horas).trim(),art:String(v.art).trim(),numeral:String(v.numeral).trim(),dg:DB.cfg.dirGen||"",da:DB.cfg.dirAcad||"",escuela:DB.cfg.escuela||"Autoescuela IMASEVI"},foto:s.foto||""});
     if(!s.foto)warn.push(s.nombre+" no tiene foto");
   }
   if(!DB.cfg.dirGen||!DB.cfg.dirAcad)warn.push("Falta escribir el nombre del Director General o de la Directora Académica (en Ajustes > Diplomas)");
-  return{items,warn};
+  return{items,warn,info};
 }
 function certView(){
   const cands=certCands(),selN=cands.filter(s=>cv.sel.has(s.id)).length;
   const sel=(k,opts)=>`<select data-o="cv" data-k="${k}">${opts}</select>`;
-  let h=`<div class="panel"><h2>Diplomas</h2><p class="hint">Elige a quién generar, revisa los datos y la vista previa, y descarga el PDF. Cada estudiante sale en una hoja carta horizontal, con su foto. El número (0001, 0002…) se asigna al descargar y vuelve a 0001 cada año.</p>
+  let h=`<div class="panel"><h2>Diplomas</h2><p class="hint">Elige a quién generar, revisa los datos y la vista previa, y descarga el PDF. <b>Un diploma es por estudiante y licencia:</b> si alguien necesita otra licencia después, cambia “Licencia del diploma” y se emitirá un diploma nuevo, con número nuevo, sin perder el anterior. Cada estudiante sale en una hoja carta horizontal, con su foto. El número (por ejemplo 708-2026, 709-2026…) se asigna al descargar y vuelve a empezar cada año.</p>
   <div class="bar"><label>Generar por<select data-o="cv" data-k="mode"><option value="grupo" ${cv.mode==="grupo"?"selected":""}>Grupo</option><option value="estudiante" ${cv.mode==="estudiante"?"selected":""}>Estudiante</option><option value="rango" ${cv.mode==="rango"?"selected":""}>Rango de fechas</option></select></label>
   ${cv.mode==="grupo"?`<label>Grupo<select data-o="cv" data-k="gid">${groups().map(g=>`<option value="${g.id}" ${g.id===cv.gid?"selected":""}>${esc(gLabel(g))}</option>`).join("")}</select></label>`:""}
-  ${cv.mode==="estudiante"?`<label>Estudiante<select data-o="cv" data-k="sid"><option value="">Elige un estudiante</option>${DB.students.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).map(s=>`<option value="${s.id}" ${cv.sid===s.id?"selected":""}>${esc(s.nombre)} · ${esc(s.dip)}</option>`).join("")}</select></label>`:""}
+  ${cv.mode==="estudiante"?`<label>Agregar estudiante<select data-o="cv" data-k="sid"><option value="">Elige un estudiante…</option>${DB.students.filter(s=>!cv.sids.includes(s.id)).sort(cmpNombre).map(s=>`<option value="${s.id}">${esc(s.nombre)} · ${esc(s.dip)}</option>`).join("")}</select></label>`:""}
   ${cv.mode==="rango"?`<label>Clases desde<input type="date" data-o="cv" data-k="from" value="${cv.from}"></label><label>Hasta<input type="date" data-o="cv" data-k="to" value="${cv.to}"></label>`:""}
   <label>Fecha del diploma<select data-o="cv" data-k="auto"><option value="1" ${cv.auto!=="0"?"selected":""}>Automática (hoy)</option><option value="0" ${cv.auto==="0"?"selected":""}>La escribo yo</option></select></label>
   ${cv.auto==="0"?`<label>Fecha<input type="date" data-o="cv" data-k="fecha" value="${cv.fecha}"></label>`:""}</div>`;
   if(!cands.length)h+=`<p class="muted">${cv.mode==="estudiante"?"Elige un estudiante.":"No hay estudiantes con horario en esa selección."}</p>`;
-  else h+=`<div class="wrap"><table class="tbl"><thead><tr><th></th><th>Estudiante</th><th>D.I.P</th><th>Licencia</th><th>Sucursal</th><th>Foto</th><th>Horas</th><th>Artículo</th><th>Numeral</th><th>Evaluación</th><th>Diploma</th></tr></thead><tbody>${cands.map(s=>{
-    const ex=certActive(s.id),v=ex?{horas:ex.datos.horas,art:ex.datos.art,numeral:ex.datos.numeral}:certVals(s),e=DB.evals.filter(x=>x.datos.sid===s.id&&x.estado==="guardada")[0],T=e?EvalCore.totals(e.respuesta.p):null;
+  else h+=`<p class="hint" style="margin:0 0 8px">Los diplomas se ordenan por nombre, de la A a la Z.</p><div class="wrap"><table class="tbl"><thead><tr><th></th><th>Estudiante</th><th>D.I.P</th><th>Licencia del diploma</th><th>Sucursal</th><th>Foto</th><th>Horas</th><th>Artículo</th><th>Numeral</th><th>Evaluación</th><th>Diploma</th></tr></thead><tbody>${cands.map(s=>{
+    const lic=licOf(s),ex=certActive(s.id,lic),otros=certOtros(s.id,lic),v=ex?{horas:ex.datos.horas,art:ex.datos.art,numeral:ex.datos.numeral}:certVals(s),e=DB.evals.filter(x=>x.datos.sid===s.id&&x.estado==="guardada")[0],T=e?EvalCore.totals(e.respuesta.p):null;
     const inp=k=>`<input data-ov="${k}" data-sid="${s.id}" value="${esc(v[k])}" ${ex?"disabled":""} style="width:70px;padding:5px 7px">`;
-    return `<tr><td><input type="checkbox" data-cs="${s.id}" ${cv.sel.has(s.id)?"checked":""} aria-label="Seleccionar"></td><td>${esc(s.nombre)}</td><td>${esc(s.dip)}</td><td>${esc(s.licencia)}</td><td>${esc(s.sucursal)}</td><td>${s.foto?`<img data-img="${s.foto}" alt="" style="height:38px;border-radius:4px;vertical-align:middle">`:'<span class="badge bad">Sin foto</span>'}</td><td>${inp("horas")}</td><td>${inp("art")}</td><td>${inp("numeral")}</td><td>${T?`${T.total}/100 <span class="badge ${T.ok?"":"bad"}">${T.ok?"Aprobado":"Reprobado"}</span>`:'<span class="muted">—</span>'}</td><td>${ex?`<span class="badge">No. ${certNum(ex.n,ex.anio)}</span>`:'<span class="badge off">Sin emitir</span>'}</td></tr>`}).join("")}</tbody></table></div>
-  <div class="bar" style="margin-top:12px"><button class="btn alt" data-act="cvall">Seleccionar todos</button><button class="btn alt" data-act="cvnone">Quitar selección</button><button class="btn" data-act="cvprev" ${selN?"":"disabled"}>Vista previa (${selN})</button><button class="btn alt" data-act="cvxls" ${selN?"":"disabled"}>Excel de los seleccionados</button>${cv.last?`<button class="btn alt" data-act="cvxlsl">Excel del último tiraje (${cv.last.n})</button>`:""}<span class="okmsg">${esc(note)}</span></div>`;
+    return `<tr><td><input type="checkbox" data-cs="${s.id}" ${cv.sel.has(s.id)?"checked":""} aria-label="Seleccionar"></td><td>${esc(s.nombre)}${cv.mode==="estudiante"?` <button class="lnk" data-act="cvrm" data-id="${s.id}">(quitar)</button>`:""}</td><td>${esc(s.dip)}</td><td><input data-ov="lic" data-sid="${s.id}" value="${esc(lic)}" style="width:84px;padding:5px 7px;text-transform:uppercase" aria-label="Licencia del diploma"></td><td>${esc(s.sucursal)}</td><td>${s.foto?`<img data-img="${s.foto}" alt="" style="height:38px;border-radius:4px;vertical-align:middle">`:'<span class="badge bad">Sin foto</span>'}</td><td>${inp("horas")}</td><td>${inp("art")}</td><td>${inp("numeral")}</td><td>${T?`${T.total}/100 <span class="badge ${T.ok?"":"bad"}">${T.ok?"Aprobado":"Reprobado"}</span>`:'<span class="muted">—</span>'}</td><td>${ex?`<span class="badge">Reimpresión · No. ${certNum(ex.n,ex.anio)}</span>`:'<span class="badge off">Nuevo</span>'}${otros.length?`<br><span class="muted">Anteriores: ${otros.map(c=>esc(c.datos.licencia)+" "+certNum(c.n,c.anio)).join(", ")}</span>`:""}</td></tr>`}).join("")}</tbody></table></div>
+  <div class="bar" style="margin-top:12px"><button class="btn alt" data-act="cvall">Seleccionar todos</button><button class="btn alt" data-act="cvnone">Quitar selección</button><button class="btn" data-act="cvprev" ${selN?"":"disabled"}>Vista previa (${selN})</button><button class="btn alt" data-act="cvxls" ${selN?"":"disabled"}>Excel de los seleccionados</button>${cv.last?`<button class="btn alt" data-act="cvxlsl">Excel del último tiraje (${cv.last.length})</button>`:""}<span class="okmsg">${esc(note)}</span></div>`;
   h+=`<div class="msg">${esc(cv.msg)}</div></div>`;
-  if(cv.url)h+=`<div class="panel"><h3>Vista previa · ${cv.prevN} ${cv.prevN===1?"diploma":"diplomas"}</h3>${cv.warn.length?`<div class="note" style="margin-top:0"><b>Revisa antes de descargar:</b><br>${cv.warn.map(esc).join("<br>")}</div>`:""}<p class="hint" style="margin-top:10px">Esto es exactamente lo que se descargará. Los números definitivos se asignan al pulsar “Descargar PDF y emitir”.</p><iframe src="${cv.url}" title="Vista previa del diploma" style="width:100%;height:74vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe><div class="bar" style="margin-top:12px"><button class="btn" data-act="cvdl">Descargar PDF y emitir</button><button class="btn alt" data-act="cvxls">Excel de los seleccionados</button><a class="btn alt" href="${cv.url}" target="_blank" rel="noopener" style="text-decoration:none">Abrir en otra pestaña</a></div></div>`;
-  const em=DB.certs.slice().sort((a,b)=>a.anio-b.anio||a.n-b.n).reverse();
-  h+=`<div class="panel"><h3>Diplomas emitidos (${em.length})</h3>${em.length?`<div class="wrap"><table class="tbl"><thead><tr><th>No.</th><th>Estudiante</th><th>D.I.P</th><th>Licencia</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>${em.map(c=>`<tr><td><b>${certNum(c.n,c.anio)}</b></td><td>${esc(c.datos.nombre)}</td><td>${esc(c.datos.dip)}</td><td>${esc(c.datos.licencia)}</td><td>${fd(c.fecha)}</td><td>${c.estado==="emitido"?'<span class="badge">Emitido</span>':'<span class="badge bad">Anulado</span>'}</td><td class="n">${c.estado==="emitido"?`<button class="btn alt sm" data-act="cvone" data-id="${c.id}">PDF</button> <button class="btn alt sm" data-act="cvvoid" data-id="${c.id}">Anular</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">Todavía no se ha emitido ningún diploma.</p>`}</div>`;
+  if(cv.url)h+=`<div class="panel"><h3>Vista previa · ${cv.prevN} ${cv.prevN===1?"diploma":"diplomas"}</h3>${cv.warn.length?`<div class="note" style="margin-top:0"><b>Revisa antes de descargar:</b><br>${cv.warn.map(esc).join("<br>")}</div>`:""}${cv.info&&cv.info.length?`<div class="note" style="margin-top:10px"><b>Qué se va a emitir:</b><br>${cv.info.map(esc).join("<br>")}</div>`:""}<p class="hint" style="margin-top:10px">Esto es exactamente lo que se descargará. Los números definitivos se asignan al pulsar “Descargar PDF y emitir”.</p><iframe src="${cv.url}" title="Vista previa del diploma" style="width:100%;height:74vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe><div class="bar" style="margin-top:12px"><button class="btn" data-act="cvdl">Descargar PDF y emitir</button><button class="btn alt" data-act="cvxls">Excel de los seleccionados</button><a class="btn alt" href="${cv.url}" target="_blank" rel="noopener" style="text-decoration:none">Abrir en otra pestaña</a></div></div>`;
+  const em=DB.certs.slice().sort(cv.ord==="num"?((a,b)=>b.anio-a.anio||b.n-a.n):((a,b)=>COL.compare(limpio(a.datos.nombre),limpio(b.datos.nombre))||a.anio-b.anio||a.n-b.n));
+  h+=`<div class="panel"><h3>Diplomas emitidos (${em.length})</h3><div class="bar" style="margin-bottom:8px"><label>Ordenar por<select data-o="cv" data-k="ord"><option value="nombre" ${cv.ord!=="num"?"selected":""}>Nombre (A–Z)</option><option value="num" ${cv.ord==="num"?"selected":""}>Número (el más reciente primero)</option></select></label></div>${em.length?`<div class="wrap"><table class="tbl"><thead><tr><th>No.</th><th>Estudiante</th><th>D.I.P</th><th>Licencia</th><th>Fecha</th><th>Estado</th><th></th></tr></thead><tbody>${em.map(c=>`<tr><td><b>${certNum(c.n,c.anio)}</b></td><td>${esc(c.datos.nombre)}</td><td>${esc(c.datos.dip)}</td><td>${esc(c.datos.licencia)}</td><td>${fd(c.fecha)}</td><td>${c.estado==="emitido"?'<span class="badge">Emitido</span>':'<span class="badge bad">Anulado</span>'}</td><td class="n">${c.estado==="emitido"?`<button class="btn alt sm" data-act="cvone" data-id="${c.id}">PDF</button> <button class="btn alt sm" data-act="cvvoid" data-id="${c.id}">Anular</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">Todavía no se ha emitido ningún diploma.</p>`}</div>`;
   return h;
 }
 /* ----- Dibujo del diploma (copia la plantilla: carta horizontal, 792 x 612 pt) ----- */
@@ -1073,11 +1080,12 @@ A.evall=()=>{evRows().filter(e=>e.estado==="guardada").forEach(e=>evSel.add(e.id
 A.evnone=()=>{evSel=new Set()};
 A.evpdf=()=>{pdfEval(DB.evals.filter(e=>e.estado==="guardada"&&evSel.has(e.id)).sort((a,b)=>a.datos.alumno.localeCompare(b.datos.alumno,"es"))).then(render);return false};
 A.evpdf1=t=>{pdfEval(DB.evals.filter(e=>e.id===t.dataset.id)).then(render);return false};
+A.cvrm=t=>{const id=t.dataset.id;cv.sids=cv.sids.filter(x=>x!==id);cv.sel.delete(id);clearCv()};
 A.cvall=()=>{certCands().forEach(s=>cv.sel.add(s.id));clearCv()};
 A.cvnone=()=>{cv.sel=new Set();clearCv()};
 A.cvprev=async()=>{
   cv.msg="";const pl=certPlan();if(pl.err){cv.msg=pl.err;return}
-  try{const blob=await certPdf(pl.items);clearCv();cv.url=URL.createObjectURL(blob);cv.warn=pl.warn;cv.prevN=pl.items.length}catch(e){cv.msg="No se pudo generar la vista previa: "+e.message}
+  try{const blob=await certPdf(pl.items);clearCv();cv.url=URL.createObjectURL(blob);cv.warn=pl.warn;cv.info=pl.info;cv.prevN=pl.items.length}catch(e){cv.msg="No se pudo generar la vista previa: "+e.message}
 };
 A.cvdl=async()=>{
   cv.msg="";
@@ -1090,12 +1098,12 @@ A.cvdl=async()=>{
     DB.certs.push(rec);
   }
   const ok=await saveFile(blob,"diplomas-"+today()+"-"+new Date().toTimeString().slice(0,8).replace(/:/g,"")+".pdf");
-  {const ids=certCands().filter(s=>cv.sel.has(s.id)).map(s=>s.id);cv.last={ids,n:ids.length}}
+  cv.last=pl.items.map(it=>({nombre:it.datos.nombre,dip:it.datos.dip,lic:it.datos.licencia,num:certNum(it.n,it.anio)}));
   cv.sel=new Set();clearCv();
   setNote(ok?"Diplomas emitidos y PDF descargado ✓ Con “Excel del último tiraje” bajas el listado.":"Los diplomas quedaron emitidos; la descarga se canceló. Puedes reimprimirlos en la lista de abajo.");
 };
-A.cvxls=async()=>{cv.msg="";const ids=certCands().filter(s=>cv.sel.has(s.id)).map(s=>s.id);if(!ids.length){cv.msg="Marca al menos un estudiante.";return}await xlsCert(ids,"listado-diplomas")};
-A.cvxlsl=async()=>{if(!cv.last)return;await xlsCert(cv.last.ids,"listado-diplomas-ultimo-tiraje")};
+A.cvxls=async()=>{cv.msg="";const rows=certCands().filter(s=>cv.sel.has(s.id)).map(s=>{const lic=licOf(s),ex=certActive(s.id,lic);return{nombre:s.nombre,dip:s.dip,lic,num:ex?certNum(ex.n,ex.anio):"Por emitir"}});if(!rows.length){cv.msg="Marca al menos un estudiante.";return}await xlsCert(rows,"listado-diplomas")};
+A.cvxlsl=async()=>{if(!cv.last)return;await xlsCert(cv.last,"listado-diplomas-ultimo-tiraje")};
 A.cvone=async t=>{
   const c=DB.certs.find(x=>x.id===t.dataset.id),s=stuById(c.sid);
   try{const blob=await certPdf([{isNew:false,n:c.n,anio:c.anio,fecha:c.fecha,datos:c.datos,foto:(s&&s.foto)||c.datos.fotoId||""}]);const ok=await saveFile(blob,"diploma-"+certNum(c.n,c.anio)+".pdf");setNote(ok?"PDF listo ✓":"Descarga cancelada.")}catch(e){setNote("No se pudo generar el PDF: "+e.message)}
@@ -1154,7 +1162,8 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="roleSel"){ME.rol=t.value;if(!tabOk(tab))tab="panel";modal=null;sf=null;ficha=null;evm=null;dlg=null;render();return}
-  if(t.dataset.o&&!(t.dataset.o==="F"&&t.dataset.k==="q")){OBJ[t.dataset.o][t.dataset.k]=t.value;if(t.dataset.o==="cv"){clearCv();if(!["auto","fecha"].includes(t.dataset.k))cv.sel=new Set()}render();return}
+  if(t.dataset.o&&!(t.dataset.o==="F"&&t.dataset.k==="q")){OBJ[t.dataset.o][t.dataset.k]=t.value;if(t.dataset.o==="cv"){clearCv();if(t.dataset.k==="sid"){cv.sid="";if(t.value&&!cv.sids.includes(t.value)){cv.sids.push(t.value);cv.sel.add(t.value)}}else if(!["auto","fecha","ord"].includes(t.dataset.k))cv.sel=new Set()}render();return}
+  if(t.dataset.ov==="lic"){const o=cv.over[t.dataset.sid]||(cv.over[t.dataset.sid]={});o.lic=t.value.trim().toUpperCase();delete o.horas;delete o.art;delete o.numeral;clearCv();render();return}
   if(t.dataset.cs){t.checked?cv.sel.add(t.dataset.cs):cv.sel.delete(t.dataset.cs);clearCv();render();return}
   if(t.id==="fg1"||t.id==="fg2"){const n=t.id.slice(2),file=t.files[0];t.value="";if(!file)return;shrinkPng(file,800).then(async u=>{await Store.put("img","cfg_firma"+n,{u});imgC["cfg_firma"+n]=u;DB.cfg["firma"+n]=true;saveCfg();setNote("Firma guardada ✓");render()}).catch(()=>{setNote("No se pudo leer esa imagen.");render()});return}
   if(t.id==="hj_g"){hjG=t.value;hjSel=new Set();render();return}

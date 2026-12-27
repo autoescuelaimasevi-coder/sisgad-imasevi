@@ -7,7 +7,7 @@ Plataforma para una escuela de manejo con estos módulos:
 - **Contabilidad:** costo del curso, pagos (abono o cancelación, forma de pago), saldo, e informe por alumno, grupo o rango de fechas (Excel o imprimir).
 - **Horarios:** calendario con feriados de Panamá, vehículos e instructores (propios de cada grupo), inscripción por hora con la lista de estudiantes del más reciente al más antiguo, botón Guardar horario, PDF por auto, **una hoja carta por estudiante** (con firmas) e historial de grupos.
 - **Evaluación práctica:** examen de conducción de 100 puntos (aprobado con 70 o más). Se genera un **enlace único de un solo uso** para el instructor, que califica desde su celular y pulsa **Enviar**. En la plataforma aparece como “Por guardar”; tú la revisas y pulsas **Guardar**. Se imprime en PDF, una hoja carta por estudiante.
-- **Diplomas:** certificado igual a la plantilla (carta horizontal) con la foto del estudiante. Se genera por grupo, por estudiante o por rango de fechas, con vista previa en la plataforma antes de descargar. Numeración 0001-AÑO que se reinicia cada año.
+- **Diplomas:** certificado igual a la plantilla (carta horizontal) con la foto del estudiante. Se genera por grupo, por estudiante o por rango de fechas, con vista previa en la plataforma antes de descargar. Numeración sin ceros (por ejemplo 708-2026) que se reinicia cada año.
 - **Reportes:** Excel con NOMBRE COMPLETO, D.I.P, TIPO DE LICENCIA, Fecha de Inicio, Fecha Final, H-Inicio, H-Final, No. Horas, Cantidad de Días, Instructor, Vehículo, Placa, Marca y Sucursal.
 
 ## Probarla en un minuto (sin instalar nada)
@@ -53,7 +53,9 @@ Al abrir el enlace, el sistema pide correo y contraseña (o crear una cuenta). C
 3. En **Diplomas** elige **Grupo**, **Estudiante** o **Rango de fechas**, marca a los estudiantes y revisa horas, artículo y numeral. La foto sale de la ficha del estudiante.
 4. Elige la **fecha del diploma**: automática (hoy) o la que tú escribas. El día, mes y año del texto salen de esa fecha.
 5. Pulsa **Vista previa**: ves el PDF en la plataforma, con avisos (por ejemplo, estudiantes sin foto). Si todo está bien, pulsa **Descargar PDF y emitir**.
-6. Los números se asignan al emitir. En **Ajustes > Diplomas** defines con qué número empieza cada año: por defecto **2026 empieza en 708** (0708-2026, 0709-2026…), y los años que no estén en la lista empiezan en 0001 (0001-2027 el 1.º de enero de 2027). Un diploma ya emitido se reimprime con su mismo número (lista “Diplomas emitidos”). Si lo anulas, ese número no se reutiliza.
+6. Los números se asignan al emitir. En **Ajustes > Diplomas** defines con qué número empieza cada año: por defecto **2026 empieza en 708** (708-2026, 709-2026…), y los años que no estén en la lista empiezan en 1 (1-2027 el 1.º de enero de 2027). Un diploma ya emitido se reimprime con su mismo número (lista “Diplomas emitidos”). Si lo anulas, ese número no se reutiliza.
+   - **Un diploma es por estudiante y por licencia.** Si alguien necesita otra licencia semanas o meses después, cambia el campo **“Licencia del diploma”** en la tabla (o la licencia en su ficha) y se emite un **diploma nuevo, con número nuevo**. El anterior se conserva y aparece en “Diplomas emitidos”.
+   - Si el estudiante ya tiene el diploma de esa misma licencia, se **reimprime con su mismo número**. La vista previa te avisa cuál es cuál.
 7. **Listado en Excel del tiraje:** en la misma pestaña Diplomas. **Excel del último tiraje** baja la lista de los estudiantes del último PDF emitido, y **Excel de los seleccionados** la de los que tengas marcados. Trae solo cuatro columnas, en este orden: NOMBRE COMPLETO, D.I.P, TIPO DE LICENCIA y No. CERTIFICADO. Los que aún no se han emitido salen como “Por emitir”.
 
 ## Evaluación práctica: cómo funciona el enlace
