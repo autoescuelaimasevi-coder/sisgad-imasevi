@@ -151,7 +151,7 @@ const carFull=c=>[c.tipo,c.marca,c.placa].filter(Boolean).join(" · ")||"Sin dat
 function st(d,i){let A=0,O=0;S.cars.forEach(c=>{if(active(d,i,c.id)){A++;if(S.book[kk(d,i,c.id)])O++}});return{A,O}}
 function dropKeys(m,f){Object.keys(m).forEach(k=>{if(f(k.split("|")))delete m[k]})}
 const isHard=s=>{const h=hol(s);return(h&&h[1]===1)||!!S.free[s]};
-const isOff=s=>dt(s).getDay()===0||isHard(s)||s<today();
+const isOff=s=>dt(s).getDay()===0||isHard(s);
 function addDay(s){if(S.days.includes(s))return true;if(S.days.length>=MAXD){setNote("Máximo "+MAXD+" días por término.");return false}S.days.push(s);S.days.sort();return true}
 function rmDay(s){S.days=S.days.filter(x=>x!==s);dropKeys(S.book,a=>a[0]===s);dropKeys(S.off,a=>a[0]===s)}
 function askRm(s,after){if(hasBk(s)){dlg={text:"El "+dNum(s)+" tiene estudiantes inscritos. Si lo quitas, se pierden esas inscripciones. ¿Continuar?",ok:()=>{rmDay(s);if(after)after();saveSched()}}}else{rmDay(s);if(after)after();saveSched()}}
@@ -177,7 +177,7 @@ function clickDay(s){
   let x=dt(a),skipped=[];
   while(iso(x)<=b){
     const k=iso(x),w=x.getDay();
-    if(k>=today()&&w!==0){
+    if(w!==0){
       if(isHard(k))skipped.push(dNum(k)+" ("+(hol(k)?hol(k)[0]:S.free[k])+")");
       else if(w!==6||S.sat||a===b){if(!addDay(k))break}
     }
@@ -405,9 +405,9 @@ function monthView(y,m){
   let h=`<div class="mon"><h3>${MESES[m]} ${y}</h3><div class="cal">`+["L","M","M","J","V","S","D"].map(x=>`<b>${x}</b>`).join("");
   for(let i=0;i<start;i++)h+="<i></i>";
   for(let k=1;k<=n;k++){
-    const s=iso(new Date(y,m,k)),w=dt(s).getDay(),H=hol(s),off=isOff(s)&&!S.days.includes(s)&&!(mode==="libre"&&S.free[s]&&s>=today());
-    const c=(S.days.includes(s)?"sel ":"")+(H?(H[1]?"hol ":"soft "):"")+(S.free[s]?"hol ":"")+(w===6?"sat ":"")+(rs===s?"rs ":"");
-    h+=`<button class="${c}" ${off?"disabled":""} data-act="day" data-day="${s}" title="${esc(H?H[0]:(S.free[s]||""))}">${k}</button>`;
+    const s=iso(new Date(y,m,k)),w=dt(s).getDay(),H=hol(s),off=isOff(s)&&!S.days.includes(s)&&!(mode==="libre"&&S.free[s]);
+    const c=(S.days.includes(s)?"sel ":"")+(H?(H[1]?"hol ":"soft "):"")+(S.free[s]?"hol ":"")+(w===6?"sat ":"")+(rs===s?"rs ":"")+(s===today()?"hoy ":"");
+    h+=`<button class="${c}" ${off?"disabled":""} data-act="day" data-day="${s}" title="${esc(s===today()?"HOY"+(H?" · "+H[0]:""):(H?H[0]:(S.free[s]||"")))}">${k}</button>`;
   }
   return h+`</div></div>`;
 }
@@ -419,9 +419,9 @@ function calView(){
   <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="sat" ${S.sat?"checked":""}>Incluir sábados al elegir un rango</label>
   <button class="btn alt" data-act="mp" aria-label="Mes anterior">‹</button><button class="btn alt" data-act="mn" aria-label="Mes siguiente">›</button>
   <button class="btn alt" data-act="clear">Quitar todas las fechas</button></div>
-  <p class="hint" style="margin:10px 0 0">${hint} Los domingos y los feriados de Panamá están bloqueados; los feriados se calculan solos, pero si el Gobierno decreta un día libre adicional, márcalo con “Marcar día libre”.</p>
+  <p class="hint" style="margin:10px 0 0">${hint} Puedes elegir también días que ya pasaron (por ejemplo, para matrículas tardías); el día de hoy aparece resaltado. Los domingos y los feriados de Panamá están bloqueados; los feriados se calculan solos, pero si el Gobierno decreta un día libre adicional, márcalo con “Marcar día libre”.</p>
   <div class="mons">${monthView(cm.y,cm.m)}${monthView(n.y,n.m)}</div>
-  <div class="legend" style="margin:10px 0 0"><span><i style="background:var(--dk)"></i>Seleccionado</span><span><i style="background:var(--off)"></i>Feriado o día libre</span><span><i style="outline:2px dotted var(--ok);outline-offset:-2px"></i>Lunes de Carnaval (no obligatorio)</span></div></div>`;
+  <div class="legend" style="margin:10px 0 0"><span><i style="border:2px solid #e0a800;background:transparent"></i>Hoy</span><span><i style="background:var(--dk)"></i>Seleccionado</span><span><i style="background:var(--off)"></i>Feriado o día libre</span><span><i style="outline:2px dotted var(--ok);outline-offset:-2px"></i>Lunes de Carnaval (no obligatorio)</span></div></div>`;
 }
 function gridView(){
   let h=`<div class="bar"><label>Nombre del grupo<input type="text" data-gname value="${esc(S.name)}" placeholder="Ej.: Grupo 1 - diciembre"></label><button class="btn ${calOpen?"":"alt"}" data-act="cal">${calOpen?"Ocultar calendario":"Elegir fechas"}</button>
