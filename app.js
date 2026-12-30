@@ -130,7 +130,7 @@ const can=k=>(PERM[k]||"").split(",").includes(ME.rol);
 const tabOk=k=>k==="usuarios"?(REMOTE&&ME.rol==="admin"):(TABR[k]==="*"||TABR[k].split(",").includes(ME.rol));
 const GUARD={},grp=(k,l)=>l.split(",").forEach(a=>{GUARD[a]=k});
 grp("estEditar","newstu,editstu,sfsave,sfrm");
-grp("horarios","ht,cal,cfgm,mode,mp,mn,day,clear,tog,daytog,allon,rmcol,open,saveclose,savesch,pdf,add,pick,free,freeall,archive,addcar,delcar,copycars,hopen,hback,hmode,hstu,hpdf,hpdfstu,hjall,hjnone,hjpdf");
+grp("horarios","agview,agall,agnone,agprev,agdl,ht,cal,cfgm,mode,mp,mn,day,clear,tog,daytog,allon,rmcol,open,saveclose,savesch,pdf,add,pick,free,freeall,archive,addcar,delcar,copycars,hopen,hback,hmode,hstu,hpdf,hpdfstu,hjall,hjnone,hjpdf");
 grp("finanzas","paysave,payedit,paydel,xlsacc,cobros,acct");
 grp("pagoEditar","payedit,paydel");
 grp("evalGuardar","evsave,evpdf,evpdf1");
@@ -398,7 +398,7 @@ function setView(){
 
 /* ---------- Horarios ---------- */
 function horView(){
-  return `<div class="subtabs">${[["horario","Horario"],["hojas","Horario por estudiante (PDF)"],["vehiculos","Vehículos e instructores"],["historial","Historial de grupos"]].map(([k,t])=>`<button class="${ht===k?"on":""}" data-act="ht" data-k="${k}">${t}</button>`).join("")}</div>`+(ht==="horario"?gridView():ht==="hojas"?hojasView():ht==="vehiculos"?carsView():histView());
+  return `<div class="subtabs">${[["horario","Horario"],["hojas","Horario por estudiante (PDF)"],["agenda","Agenda del instructor práctico"],["vehiculos","Vehículos e instructores"],["historial","Historial de grupos"]].map(([k,t])=>`<button class="${ht===k?"on":""}" data-act="ht" data-k="${k}">${t}</button>`).join("")}</div>`+(ht==="horario"?gridView():ht==="hojas"?hojasView():ht==="agenda"?agendaView():ht==="vehiculos"?carsView():histView());
 }
 function monthView(y,m){
   const start=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
@@ -514,6 +514,60 @@ async function pdfHojas(G,ids){
   if(!pages){setNote("Los estudiantes elegidos no tienen horario en este grupo.");return}
   const ok=await saveFile(doc.output("blob"),"horarios-estudiantes-"+today()+"-"+new Date().toTimeString().slice(0,8).replace(/:/g,"")+".pdf");
   setNote(ok?"PDF listo ✓":"Descarga cancelada.");
+}
+/* ---------- Agenda del instructor práctico ---------- */
+function clearAg(){if(ag.url){try{URL.revokeObjectURL(ag.url)}catch(e){}ag.url=null}ag.blob=null}
+const fmFecha=s=>{const p=s.split("-");return(+p[1])+"/"+(+p[2])+"/"+p[0]};
+const flFecha=s=>{const p=s.split("-");return(+p[2])+" de "+MESN[+p[1]-1]+" de "+p[0]};
+function agInst(G){
+  const m={};
+  G.cars.forEach(c=>{const n=limpio(c.instr);if(!n)return;const k=n.toLowerCase();(m[k]=m[k]||{key:k,name:n,cars:[]}).cars.push(c)});
+  const sinInstr=new Set(G.cars.filter(c=>!limpio(c.instr)).map(c=>c.id));
+  return{list:Object.values(m).map(o=>{const ids=new Set(o.cars.map(c=>c.id)),est=new Set();let clases=0;
+    Object.keys(G.book).forEach(k=>{const p=k.split("|");if(G.book[k]&&ids.has(+p[2])&&G.days.includes(p[0])){est.add(G.book[k]);clases++}});
+    return Object.assign({},o,{ids,est:est.size,clases})}).sort((a,b)=>COL.compare(a.name,b.name)),
+    huerfanos:Object.keys(G.book).some(k=>{const p=k.split("|");return G.book[k]&&sinInstr.has(+p[2])})};
+}
+function agendaView(){
+  const G=groupById(ag.gid)||groupById("cur"),I=agInst(G),sel=I.list.filter(o=>ag.sel.has(o.key)).length;
+  let h=`<div class="panel"><h2>Agenda del instructor práctico</h2><p class="hint">Genera la agenda de cada instructor con los estudiantes que atiende, por grupo: período, días y horas. Elige el grupo y los instructores, revisa la vista previa y descarga el PDF (una hoja por instructor).</p>
+  <div class="bar"><label>Grupo<select data-o="ag" data-k="gid">${groups().map(g=>`<option value="${g.id}" ${g.id===G.id?"selected":""}>${esc(gLabel(g))}</option>`).join("")}</select></label></div>`;
+  if(!G.days.length)h+=`<p class="muted">Este grupo todavía no tiene fechas. Elígelas en la pestaña Horario.</p>`;
+  else if(!I.list.length)h+=`<p class="muted">No hay instructores en este grupo. Escribe el nombre del instructor de cada auto en <b>Vehículos e instructores</b>.</p>`;
+  else h+=`${I.huerfanos?`<div class="note" style="margin:0 0 10px">Hay autos con estudiantes que no tienen instructor escrito; no salen en la agenda. Regístralo en Vehículos e instructores.</div>`:""}<div class="wrap"><table class="tbl"><thead><tr><th></th><th>Instructor</th><th>Vehículos</th><th class="n">Estudiantes</th><th class="n">Clases</th></tr></thead><tbody>${I.list.map(o=>`<tr><td><input type="checkbox" data-ag="${esc(o.key)}" ${ag.sel.has(o.key)?"checked":""} aria-label="Seleccionar ${esc(o.name)}"></td><td><b>${esc(o.name)}</b></td><td>${o.cars.map(c=>esc(carFull(c))).join(" / ")}</td><td class="n">${o.est}</td><td class="n">${o.clases}</td></tr>`).join("")}</tbody></table></div>
+  <div class="bar" style="margin-top:12px"><button class="btn alt" data-act="agall">Seleccionar todos</button><button class="btn alt" data-act="agnone">Quitar selección</button><button class="btn" data-act="agprev" ${sel?"":"disabled"}>Vista previa (${sel})</button><span class="okmsg">${esc(note)}</span></div>`;
+  h+=`<div class="msg">${esc(ag.msg)}</div></div>`;
+  if(ag.url)h+=`<div class="panel"><h3>Vista previa · ${ag.n} ${ag.n===1?"agenda":"agendas"}</h3><p class="hint">Esto es exactamente lo que se descargará.</p><iframe src="${ag.url}" title="Vista previa de la agenda" style="width:100%;height:74vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe><div class="bar" style="margin-top:12px"><button class="btn" data-act="agdl">Descargar PDF</button><a class="btn alt" href="${ag.url}" target="_blank" rel="noopener" style="text-decoration:none">Abrir en otra pestaña</a></div></div>`;
+  return h;
+}
+function drawAgenda(doc,G,ins){
+  const esc_=DB.cfg.escuela||"Autoescuela IMASEVI",D=G.days,n=D.length,W=792;
+  doc.setDrawColor(0);doc.setTextColor(39,83,23);cf(doc,"bold",26.5);doc.text(esc_.toUpperCase(),W/2,64.5,{align:"center"});
+  doc.setTextColor(0);cf(doc,"bold",17.5);doc.text("AGENDA CONTROL PRACTICO DEL INSTRUCTOR",W/2,99,{align:"center"});
+  const S0=14.5;
+  rich(doc,[{t:"Nombre del Instructor: ",f:"normal",s:S0},{t:ins.name,f:"bold",s:S0,u:true},{t:"   Del ",f:"normal",s:S0},{t:flFecha(D[0]),f:"bold",s:S0,u:true},{t:" al ",f:"normal",s:S0},{t:flFecha(D[n-1]),f:"bold",s:S0,u:true}],0,152,720,16,36);
+  const TW=699.2,X0=(W-TW)/2,c0=65.6,cw=(TW-c0)/n;
+  const cell=(l,v)=>{const out=[];Object.keys(G.book).forEach(k=>{const p=k.split("|");if(p[0]===l.d&&+p[1]===l.i&&G.book[k]&&ins.ids.has(+p[2]))out.push(nm(G.book[k],G).toUpperCase())});return out};
+  const slots=[];SLOTS.forEach((x,i)=>{if(x&&D.some(d=>cell({d,i}).length))slots.push(i)});
+  let y=192;const HH=30;
+  doc.setLineWidth(.75);
+  doc.rect(X0,y,c0,HH);cf(doc,"bold",11);doc.text("Horario",X0+c0/2,y+HH/2+3.5,{align:"center"});
+  D.forEach((d,k)=>{const x=X0+c0+k*cw;doc.rect(x,y,cw,HH);cf(doc,"bold",11);doc.text(dt(d).toLocaleDateString("es-PA",{weekday:"long"}),x+cw/2,y+12.5,{align:"center"});doc.text(fmFecha(d),x+cw/2,y+25,{align:"center"})});
+  y+=HH;
+  slots.forEach(i=>{
+    const cs=D.map(d=>{cf(doc,"normal",8);return cell({d,i}).map(t=>doc.splitTextToSize(t,cw-8))}),maxL=Math.max(2,...cs.map(c=>c.reduce((a,l)=>a+l.length,0)));
+    const RH=maxL*9.2+9;
+    doc.rect(X0,y,c0,RH);cf(doc,"normal",10);doc.text(SLOTS[i][0]+"-"+SLOTS[i][1],X0+c0/2,y+RH/2+3.5,{align:"center"});
+    cs.forEach((c,k)=>{const x=X0+c0+k*cw;doc.rect(x,y,cw,RH);cf(doc,"normal",8);const lines=c.flat(),h0=lines.length*9.2;lines.forEach((t,q)=>doc.text(t,x+cw/2,y+(RH-h0)/2+7.2+q*9.2,{align:"center"}))});
+    y+=RH;
+  });
+  rich(doc,[{t:"Nota",f:"bold",s:12},{t:": ",f:"normal",s:12},{t:"En la "+esc_+", se hace la agenda del instructor por Grupo, ya que la apertura del curso la hacemos por grupo y no por semana.",f:"italic",s:12}],0,y+32,720,15,36);
+}
+async function agPdf(G,list){
+  if(!window.jspdf)throw new Error("No se pudo cargar la herramienta de PDF. Revisa la conexión a internet.");
+  const doc=new window.jspdf.jsPDF({orientation:"landscape",unit:"pt",format:"letter"});
+  list.forEach((ins,k)=>{if(k>0)doc.addPage();drawAgenda(doc,G,ins)});
+  return doc.output("blob");
 }
 /* Historial de grupos */
 const hg=()=>S.hist.find(x=>x.id===hs);
@@ -708,6 +762,8 @@ const COL=new Intl.Collator("es",{sensitivity:"base",ignorePunctuation:true,nume
 const limpio=t=>String(t||"").trim().replace(/\s+/g," ");
 const cmpNombre=(x,y)=>COL.compare(limpio(x.nombre),limpio(y.nombre))||String(x.dip||"").localeCompare(String(y.dip||""));
 OBJ.cv=cv;
+const ag={gid:"cur",sel:new Set(),url:null,blob:null,msg:"",n:0};
+OBJ.ag=ag;
 function clearCv(){if(cv.url){try{URL.revokeObjectURL(cv.url)}catch(e){}cv.url=null}}
 const MESN=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const certNum=(n,a)=>String(n)+"-"+a;
@@ -774,7 +830,7 @@ function certView(){
 const FK={normal:.965,bold:.91,italic:.951,black:.96};
 function cf(doc,f,s){if(f==="black")doc.setFont("LatoBlack","normal");else doc.setFont("helvetica",f);doc.setFontSize(s*FK[f])}
 function tw(doc,f,s,t){cf(doc,f,s);return doc.getTextWidth(t)}
-function rich(doc,segs,cx,y0,maxW,pitch){
+function rich(doc,segs,cx,y0,maxW,pitch,left){
   const words=[];let cur=[];
   segs.forEach(sg=>sg.t.split(/( )/).forEach(p=>{if(p===" "){if(cur.length){words.push(cur);cur=[]}words.push(null)}else if(p!=="")cur.push({f:sg.f,s:sg.s,u:sg.u,t:p})}));
   if(cur.length)words.push(cur);
@@ -788,8 +844,9 @@ function rich(doc,segs,cx,y0,maxW,pitch){
   });
   if(line.length)flush();
   lines.forEach((ln,i)=>{
-    let x=cx-ln.width/2;const y=y0+i*pitch;
-    ln.w.forEach(w=>{if(w===null){x+=sp;return}w.forEach(p=>{const pw=tw(doc,p.f,p.s,p.t);doc.setTextColor(0);doc.text(p.t,x,y);if(p.u){doc.setDrawColor(0);doc.setLineWidth(.8);doc.line(x,y+1.4,x+pw,y+1.4)}x+=pw})});
+    let x=left!==undefined?left:cx-ln.width/2;const y=y0+i*pitch;
+    let prevU=false;
+    ln.w.forEach((w,j)=>{if(w===null){const nx=ln.w[j+1];if(prevU&&nx&&nx[0].u){doc.setDrawColor(0);doc.setLineWidth(.8);doc.line(x,y+1.4,x+sp,y+1.4)}x+=sp;prevU=false;return}w.forEach(p=>{const pw=tw(doc,p.f,p.s,p.t);doc.setTextColor(0);doc.text(p.t,x,y);if(p.u){doc.setDrawColor(0);doc.setLineWidth(.8);doc.line(x,y+1.4,x+pw,y+1.4)}x+=pw;prevU=!!p.u})});
   });
   return lines.length;
 }
@@ -1110,6 +1167,18 @@ A.cvone=async t=>{
 };
 A.cvvoid=t=>{const c=DB.certs.find(x=>x.id===t.dataset.id);dlg={text:"Se anulará el diploma No. "+certNum(c.n,c.anio)+" de "+c.datos.nombre+". Ese número no se vuelve a usar; podrás emitir uno nuevo.",ok:async()=>{c.estado="anulado";c.anulado=new Date().toISOString();try{await Store.put("cert",c.id,c)}catch(e){c.estado="emitido";setNote("No se pudo anular: "+e.message)}}}};
 A.firmadef=t=>{const n=t.dataset.n;DB.cfg["firma"+n]=false;delete imgC["cfg_firma"+n];Store.del("cfg_firma"+n).catch(()=>{});saveCfg();setNote("Firma de la plantilla restaurada ✓")};
+A.agall=()=>{const G=groupById(ag.gid)||groupById("cur");agInst(G).list.forEach(o=>ag.sel.add(o.key));clearAg()};
+A.agnone=()=>{ag.sel=new Set();clearAg()};
+A.agprev=async()=>{
+  ag.msg="";const G=groupById(ag.gid)||groupById("cur"),list=agInst(G).list.filter(o=>ag.sel.has(o.key));
+  if(!list.length){ag.msg="Marca al menos un instructor.";return}
+  try{const b=await agPdf(G,list);clearAg();ag.blob=b;ag.url=URL.createObjectURL(b);ag.n=list.length}catch(e){ag.msg="No se pudo generar la vista previa: "+e.message}
+};
+A.agdl=async()=>{
+  if(!ag.blob){ag.msg="Genera primero la vista previa.";return}
+  const ok=await saveFile(ag.blob,"agenda-instructor-"+today()+"-"+new Date().toTimeString().slice(0,8).replace(/:/g,"")+".pdf");
+  setNote(ok?"Agenda descargada ✓":"Descarga cancelada.");
+};
 /* ajustes y respaldo */
 A.savecfg=()=>{
   const ls=id=>[...new Set($(id).value.split("\n").map(x=>x.trim()).filter(Boolean))];
@@ -1162,8 +1231,10 @@ document.addEventListener("input",e=>{
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="roleSel"){ME.rol=t.value;if(!tabOk(tab))tab="panel";modal=null;sf=null;ficha=null;evm=null;dlg=null;render();return}
-  if(t.dataset.o&&!(t.dataset.o==="F"&&t.dataset.k==="q")){OBJ[t.dataset.o][t.dataset.k]=t.value;if(t.dataset.o==="cv"){clearCv();if(t.dataset.k==="sid"){cv.sid="";if(t.value&&!cv.sids.includes(t.value)){cv.sids.push(t.value);cv.sel.add(t.value)}}else if(!["auto","fecha","ord"].includes(t.dataset.k))cv.sel=new Set()}render();return}
+  if(t.dataset.o&&!(t.dataset.o==="F"&&t.dataset.k==="q")){OBJ[t.dataset.o][t.dataset.k]=t.value;if(t.dataset.o==="ag"){clearAg();ag.sel=new Set()}
+  if(t.dataset.o==="cv"){clearCv();if(t.dataset.k==="sid"){cv.sid="";if(t.value&&!cv.sids.includes(t.value)){cv.sids.push(t.value);cv.sel.add(t.value)}}else if(!["auto","fecha","ord"].includes(t.dataset.k))cv.sel=new Set()}render();return}
   if(t.dataset.ov==="lic"){const o=cv.over[t.dataset.sid]||(cv.over[t.dataset.sid]={});o.lic=t.value.trim().toUpperCase();delete o.horas;delete o.art;delete o.numeral;clearCv();render();return}
+  if(t.dataset.ag!==undefined){t.checked?ag.sel.add(t.dataset.ag):ag.sel.delete(t.dataset.ag);clearAg();render();return}
   if(t.dataset.cs){t.checked?cv.sel.add(t.dataset.cs):cv.sel.delete(t.dataset.cs);clearCv();render();return}
   if(t.id==="fg1"||t.id==="fg2"){const n=t.id.slice(2),file=t.files[0];t.value="";if(!file)return;shrinkPng(file,800).then(async u=>{await Store.put("img","cfg_firma"+n,{u});imgC["cfg_firma"+n]=u;DB.cfg["firma"+n]=true;saveCfg();setNote("Firma guardada ✓");render()}).catch(()=>{setNote("No se pudo leer esa imagen.");render()});return}
   if(t.id==="hj_g"){hjG=t.value;hjSel=new Set();render();return}
