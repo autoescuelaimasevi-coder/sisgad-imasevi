@@ -412,7 +412,7 @@ function monthView(y,m){
   return h+`</div></div>`;
 }
 function calView(){
-  const n=cm.m===11?{y:cm.y+1,m:0}:{y:cm.y,m:cm.m+1};
+  const n=cm.m===11?{y:cm.y+1,m:0}:{y:cm.y,m:cm.m+1},a=cm.m===0?{y:cm.y-1,m:11}:{y:cm.y,m:cm.m-1};
   const seg=[["rango","Rango de fechas"],["suelto","Días sueltos"],["quitar","Quitar días"],["libre","Marcar día libre"]].map(([k,t])=>`<button class="${mode===k?"on":""}" data-act="mode" data-m="${k}">${t}</button>`).join("");
   const hint={rango:"Toca la primera y la última fecha: se marcan los días de lunes a viernes, sin feriados. Para corregir, toca un día marcado y se quita, o usa “Quitar días” para borrar un rango.",quitar:"Toca el primer y el último día que quieres quitar (o el mismo día para quitar solo uno). Si tienen estudiantes inscritos, te pedirá confirmar.",suelto:"Toca cada fecha para marcarla o quitarla. Aquí puedes elegir sábados y domingos.",libre:"Toca una fecha para marcarla como día libre propio (por ejemplo, un feriado local). Toca de nuevo para quitarla."}[mode];
   return `<div class="panel"><div class="bar" style="margin-bottom:0"><div class="seg">${seg}</div>
@@ -420,7 +420,7 @@ function calView(){
   <button class="btn alt" data-act="mp" aria-label="Mes anterior">‹</button><button class="btn alt" data-act="mn" aria-label="Mes siguiente">›</button>
   <button class="btn alt" data-act="clear">Quitar todas las fechas</button></div>
   <p class="hint" style="margin:10px 0 0">${hint} Puedes elegir también días que ya pasaron (por ejemplo, para matrículas tardías); el día de hoy aparece resaltado. Los feriados de Panamá están bloqueados; los feriados se calculan solos, pero si el Gobierno decreta un día libre adicional, márcalo con “Marcar día libre”.</p>
-  <div class="mons">${monthView(cm.y,cm.m)}${monthView(n.y,n.m)}</div>
+  <div class="mons">${monthView(a.y,a.m)}${monthView(cm.y,cm.m)}${monthView(n.y,n.m)}</div>
   <div class="legend" style="margin:10px 0 0"><span><i style="border:2px solid #e0a800;background:transparent"></i>Hoy</span><span><i style="background:var(--dk)"></i>Seleccionado</span><span><i style="background:var(--off)"></i>Feriado o día libre</span><span><i style="outline:2px dotted var(--ok);outline-offset:-2px"></i>Lunes de Carnaval (no obligatorio)</span></div></div>`;
 }
 function gridView(){
