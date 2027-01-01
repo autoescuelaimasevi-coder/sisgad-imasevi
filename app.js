@@ -151,7 +151,7 @@ const carFull=c=>[c.tipo,c.marca,c.placa].filter(Boolean).join(" · ")||"Sin dat
 function st(d,i){let A=0,O=0;S.cars.forEach(c=>{if(active(d,i,c.id)){A++;if(S.book[kk(d,i,c.id)])O++}});return{A,O}}
 function dropKeys(m,f){Object.keys(m).forEach(k=>{if(f(k.split("|")))delete m[k]})}
 const isHard=s=>{const h=hol(s);return(h&&h[1]===1)||!!S.free[s]};
-const isOff=s=>dt(s).getDay()===0||isHard(s);
+const isOff=s=>isHard(s);
 function addDay(s){if(S.days.includes(s))return true;if(S.days.length>=MAXD){setNote("Máximo "+MAXD+" días por término.");return false}S.days.push(s);S.days.sort();return true}
 function rmDay(s){S.days=S.days.filter(x=>x!==s);dropKeys(S.book,a=>a[0]===s);dropKeys(S.off,a=>a[0]===s)}
 function askRm(s,after){if(hasBk(s)){dlg={text:"El "+dNum(s)+" tiene estudiantes inscritos. Si lo quitas, se pierden esas inscripciones. ¿Continuar?",ok:()=>{rmDay(s);if(after)after();saveSched()}}}else{rmDay(s);if(after)after();saveSched()}}
@@ -177,7 +177,7 @@ function clickDay(s){
   let x=dt(a),skipped=[];
   while(iso(x)<=b){
     const k=iso(x),w=x.getDay();
-    if(w!==0){
+    if(w!==0||a===b){
       if(isHard(k))skipped.push(dNum(k)+" ("+(hol(k)?hol(k)[0]:S.free[k])+")");
       else if(w!==6||S.sat||a===b){if(!addDay(k))break}
     }
@@ -414,12 +414,12 @@ function monthView(y,m){
 function calView(){
   const n=cm.m===11?{y:cm.y+1,m:0}:{y:cm.y,m:cm.m+1};
   const seg=[["rango","Rango de fechas"],["suelto","Días sueltos"],["quitar","Quitar días"],["libre","Marcar día libre"]].map(([k,t])=>`<button class="${mode===k?"on":""}" data-act="mode" data-m="${k}">${t}</button>`).join("");
-  const hint={rango:"Toca la primera y la última fecha: se marcan los días de lunes a viernes, sin feriados. Para corregir, toca un día marcado y se quita, o usa “Quitar días” para borrar un rango.",quitar:"Toca el primer y el último día que quieres quitar (o el mismo día para quitar solo uno). Si tienen estudiantes inscritos, te pedirá confirmar.",suelto:"Toca cada fecha para marcarla o quitarla. Aquí puedes elegir sábados.",libre:"Toca una fecha para marcarla como día libre propio (por ejemplo, un feriado local). Toca de nuevo para quitarla."}[mode];
+  const hint={rango:"Toca la primera y la última fecha: se marcan los días de lunes a viernes, sin feriados. Para corregir, toca un día marcado y se quita, o usa “Quitar días” para borrar un rango.",quitar:"Toca el primer y el último día que quieres quitar (o el mismo día para quitar solo uno). Si tienen estudiantes inscritos, te pedirá confirmar.",suelto:"Toca cada fecha para marcarla o quitarla. Aquí puedes elegir sábados y domingos.",libre:"Toca una fecha para marcarla como día libre propio (por ejemplo, un feriado local). Toca de nuevo para quitarla."}[mode];
   return `<div class="panel"><div class="bar" style="margin-bottom:0"><div class="seg">${seg}</div>
   <label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="sat" ${S.sat?"checked":""}>Incluir sábados al elegir un rango</label>
   <button class="btn alt" data-act="mp" aria-label="Mes anterior">‹</button><button class="btn alt" data-act="mn" aria-label="Mes siguiente">›</button>
   <button class="btn alt" data-act="clear">Quitar todas las fechas</button></div>
-  <p class="hint" style="margin:10px 0 0">${hint} Puedes elegir también días que ya pasaron (por ejemplo, para matrículas tardías); el día de hoy aparece resaltado. Los domingos y los feriados de Panamá están bloqueados; los feriados se calculan solos, pero si el Gobierno decreta un día libre adicional, márcalo con “Marcar día libre”.</p>
+  <p class="hint" style="margin:10px 0 0">${hint} Puedes elegir también días que ya pasaron (por ejemplo, para matrículas tardías); el día de hoy aparece resaltado. Los feriados de Panamá están bloqueados; los feriados se calculan solos, pero si el Gobierno decreta un día libre adicional, márcalo con “Marcar día libre”.</p>
   <div class="mons">${monthView(cm.y,cm.m)}${monthView(n.y,n.m)}</div>
   <div class="legend" style="margin:10px 0 0"><span><i style="border:2px solid #e0a800;background:transparent"></i>Hoy</span><span><i style="background:var(--dk)"></i>Seleccionado</span><span><i style="background:var(--off)"></i>Feriado o día libre</span><span><i style="outline:2px dotted var(--ok);outline-offset:-2px"></i>Lunes de Carnaval (no obligatorio)</span></div></div>`;
 }
